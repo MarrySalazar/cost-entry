@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>প্রফেশনাল ডাটা এন্ট্রি - ইমোজি এডিশন</title>
+    <style>
+        :root {
+            --body-bg: #f1f5f9;
+            --card-bg: #ffffff;
+            --input-border: #cbd5e1;
+            --sugg-bg: #0f172a;        
+            --sugg-hover: #1e293b;     
+            --sugg-accent: #3b82f6;    
+            --sugg-text: #f8fafc;
+            --btn-success: #10b981;
+        }
+
+        body { 
+            font-family: 'Segoe UI', Roboto, sans-serif; 
+            background-color: var(--body-bg); 
+            margin: 0; 
+            padding: 40px 15px; 
+            display: flex; 
+            justify-content: center; 
+            align-items: flex-start; 
+            min-height: 100vh;
+        }
+
+        .container { 
+            background: var(--card-bg); 
+            padding: 30px; 
+            border-radius: 16px; 
+            box-shadow: 0 4px 25px rgba(0,0,0,0.05); 
+            width: 100%; 
+            max-width: 400px; 
+        }
+
+        h2 { 
+            text-align: center; 
+            color: #0f172a; 
+            margin-bottom: 25px; 
+            margin-top: 0; 
+            font-weight: 700; 
+        }
+        
+        .form-group { margin-bottom: 20px; position: relative; }
+        label { display: block; margin-bottom: 6px; font-weight: 600; color: #475569; font-size: 14px; }
+        
+        .input-wrapper { position: relative; display: flex; align-items: center; }
+
+        input { 
+            width: 100%; 
+            padding: 12px 14px; 
+            border: 1.5px solid var(--input-border); 
+            border-radius: 10px; 
+            box-sizing: border-box; 
+            font-size: 15px;
+            outline: none; 
+            transition: 0.2s; 
+            color: #1e293b;
+        }
+
+        input:focus { border-color: var(--sugg-accent); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1); }
+
+        .suggestion-box {
+            position: absolute; 
+            bottom: 110%; 
+            left: 0; 
+            width: 100%;
+            background-color: var(--sugg-bg); 
+            border-radius: 10px; 
+            z-index: 9999; 
+            display: none; 
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            max-height: 160px; 
+            overflow-y: auto;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .suggestion-item {
+            padding: 12px 15px; 
+            cursor: pointer; 
+            border-bottom: 1px solid rgba(255,255,255,0.05); 
+            color: var(--sugg-text); 
+            font-size: 14px;
+            display: flex; 
+            align-items: center; 
+            transition: 0.2s;
+        }
+
+        .suggestion-item:hover { background-color: var(--sugg-hover); }
+        .suggestion-item:last-child { border-bottom: none; }
+
+        .loader {
+            position: absolute; right: 12px; width: 18px; height: 18px;
+            border: 2px solid #e2e8f0; border-top: 2px solid var(--sugg-accent);
+            border-radius: 50%; animation: spin 0.8s linear infinite; display: none;
+        }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .btn-submit { 
+            width: 100%; padding: 14px; background-color: var(--btn-success); 
+            color: white; border: none; border-radius: 10px; 
+            font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 10px;
+        }
+        .btn-submit:hover { opacity: 0.9; transform: translateY(-1px); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>📝 ডাটা এন্ট্রি ফরম</h2>
+    <form id="entryForm">
+        <div class="form-group">
+            <label>📅 তারিখ:</label>
+            <input type="date" name="তারিখ" id="dateInput" required>
+        </div>
+
+        <div class="form-group">
+            <label>🎓 কোর্স নির্বাচন:</label>
+            <div class="input-wrapper">
+                <div id="courseSuggestions" class="suggestion-box"></div>
+                <input type="text" id="courseInput" name="কোর্স" placeholder="🔄 লোড হচ্ছে..." autocomplete="off" required>
+                <div class="loader" id="courseLoader"></div>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>💰 টাকার পরিমাণ:</label>
+            <input type="number" name="টাকা" placeholder="টাকা লিখুন..." required>
+        </div>
+
+        <div class="form-group">
+            <label>📄 বিবরণ:</label>
+            <div class="input-wrapper">
+                <div id="descSuggestions" class="suggestion-box"></div>
+                <input type="text" id="descInput" name="বিবরণ" placeholder="🔄 লোড হচ্ছে..." autocomplete="off">
+                <div class="loader" id="descLoader"></div>
+            </div>
+        </div>
+
+        <button type="submit" id="submitBtn" class="btn-submit">📝 যুক্ত করুন</button>
+    </form>
+</div>
+
+<script>
+    const scriptURL = 'https://script.google.com/macros/s/AKfycbxPLmOFNYyASaQUySx4eJNiyY1PliKOu2n-d_9PqM6qpQFDNqOJvOk6ns5KezjIQ1NrFA/exec';
+    
+    let sheetData = [];
+
+    document.getElementById('dateInput').valueAsDate = new Date();
+
+    async function fetchSheetData() {
+        const loaders = document.querySelectorAll('.loader');
+        loaders.forEach(l => l.style.display = 'block');
+        
+        try {
+            const response = await fetch(scriptURL, { redirect: 'follow' });
+            sheetData = await response.json();
+            
+            loaders.forEach(l => l.style.display = 'none');
+            document.getElementById('courseInput').placeholder = "🔍 টাইপ করুন...";
+            document.getElementById('descInput').placeholder = "🔍 টাইপ করুন...";
+
+            initSuggestions('courseInput', 'courseSuggestions', 'কোর্স');
+            initSuggestions('descInput', 'descSuggestions', 'বিবরণ');
+        } catch (error) {
+            console.error("স্পিড এরর:", error);
+            loaders.forEach(l => l.style.display = 'none');
+        }
+    }
+
+    function initSuggestions(inputId, boxId, key) {
+        const input = document.getElementById(inputId);
+        const box = document.getElementById(boxId);
+
+        const showBox = () => {
+            const uniqueValues = [...new Set(sheetData.map(row => row[key]))].filter(v => v && v.toString().trim() !== "");
+            
+            box.innerHTML = '';
+            if (uniqueValues.length > 0) {
+                box.style.display = 'block';
+                uniqueValues.forEach(val => {
+                    const div = document.createElement('div');
+                    div.className = 'suggestion-item';
+                    div.textContent = val;
+                    div.onmousedown = () => { 
+                        input.value = val; 
+                        box.style.display = 'none'; 
+                    };
+                    box.appendChild(div);
+                });
+            }
+        };
+
+        input.addEventListener('focus', showBox);
+        
+        input.addEventListener('input', () => {
+            const val = input.value.toLowerCase();
+            const items = box.querySelectorAll('.suggestion-item');
+            let hasMatch = false;
+            items.forEach(item => {
+                if (item.textContent.toLowerCase().includes(val)) {
+                    item.style.display = 'flex';
+                    hasMatch = true;
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+            box.style.display = hasMatch ? 'block' : 'none';
+        });
+
+        input.addEventListener('blur', () => setTimeout(() => box.style.display = 'none', 250));
+    }
+
+    window.onload = fetchSheetData;
+
+    document.getElementById('entryForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const btn = document.getElementById('submitBtn');
+        btn.disabled = true;
+        btn.innerText = "⏳ সেভ হচ্ছে...";
+
+        fetch(scriptURL, { method: 'POST', body: new FormData(e.target)})
+            .then(() => {
+                alert("✅ সফলভাবে সেভ হয়েছে!");
+                e.target.reset();
+                document.getElementById('dateInput').valueAsDate = new Date();
+                fetchSheetData();
+            })
+            .catch(() => alert("❌ ভুল হয়েছে!"))
+            .finally(() => {
+                btn.disabled = false;
+                btn.innerText = "📝 যুক্ত করুন";
+            });
+    });
+</script>
+
+</body>
+</html>
